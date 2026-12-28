@@ -4,13 +4,15 @@
 
 # ShadowKeep
 
-Keeps **NVIDIA ShadowPlay** turned on. When any app, driver update, or screen
-recorder switches ShadowPlay (or Instant Replay) off, ShadowKeep switches it
-back — automatically, within about a second — so your capture doesn't quietly
-die the moment something else grabs the GPU.
+Keeps **NVIDIA Instant Replay** turned on. NVIDIA switches it off by itself when a
+protected window appears, such as Claude, ChatGPT or DRM video, and leaves it off.
+ShadowKeep notices, tells you which app caused it, and turns it back on.
 
 **[⬇ Download the latest release](../../releases/latest)** · one `ShadowKeep.exe`,
-no installer, no admin rights, nothing else to install.
+no installer, nothing else to install.
+
+> **Using 1.2.0 to 1.4.0?** Please update. Their optional "Re-enable live" setting
+> restarts NVIDIA's service, which can cut off a clip while it is being saved.
 
 ---
 
@@ -18,87 +20,59 @@ no installer, no admin rights, nothing else to install.
 
 | | |
 |---|---|
-| **What it does** | Watches NVIDIA's ShadowPlay state and restores it whenever something turns it off |
-| **How** | Reads and corrects NVIDIA's own registry setting. **No injection, no hooking** of any other process |
-| **Install** | None. A single portable `ShadowKeep.exe` in the system tray |
-| **Platform** | Windows 11 / Windows 10 with an NVIDIA GPU and the NVIDIA App (or GeForce Experience) |
-| **Admin rights** | Not required for the default mode. Optional "re-enable live" mode restarts NVIDIA's service and needs admin |
+| **What it does** | Follows NVIDIA's capture log and turns Instant Replay back on, usually within 25 seconds |
+| **How** | Sends NVIDIA's own shortcut, Alt+Shift+F10. No injection, no hooking of other programs |
+| **Your recordings** | Never opened, written or changed |
+| **Platform** | 64-bit Windows with an NVIDIA GPU and the NVIDIA App. Tested on Windows 11 with an RTX 5080 |
+| **Admin rights** | Optional. Needed to start a stopped NVIDIA service, or while an administrator window has focus |
 | **Telemetry** | None. It makes no network calls |
-| **Footprint** | One tray icon and a log file next to the exe |
+| **Files** | A settings file and an activity log next to the exe |
 
 ---
 
-## Why it exists
-
-ShadowPlay doesn't always stay on. Some screen recorders (Gyazo is a common
-one) tell NVIDIA to release the capture when *they* record, which switches
-ShadowPlay off and leaves it off. Driver updates and some games' anti-capture
-flags do the same. If you rely on Instant Replay to catch the last few minutes
-of whatever just happened, you find out it was off only after you needed it.
-
-ShadowKeep closes that gap. You turn ShadowPlay on once; ShadowKeep keeps it on.
-
 ## How it works
 
-NVIDIA stores ShadowPlay's state in the registry, and for each toggle it keeps
-**two** values: the *live* flag (what's active right now) and a *User* flag
-(what **you** last chose in NVIDIA's own UI). ShadowKeep watches that key and,
-the instant a live flag drifts away from your User flag, writes it back to match
-**your** choice.
+1. NVIDIA's log shows that capture stopped.
+2. ShadowKeep waits 20 seconds and checks that nothing is being saved or recorded.
+3. It sends NVIDIA's shortcut once, then confirms in the log that capture is back.
+4. If replay goes off again, it retries after 30 seconds, then 2, 5 and 10 minutes.
 
-Because the target is always NVIDIA's own "what the user chose" value:
+It also restores NVIDIA's own ShadowPlay settings if another program clears them.
 
-- If **you** turn ShadowPlay off in the NVIDIA App, ShadowKeep follows you — it
-  never fights a change you made yourself.
-- If **anything else** turns it off, ShadowKeep restores it.
+## Good to know
 
-It never reads, writes, or touches any other program. It only corrects NVIDIA's
-own setting, which is why it keeps working across driver updates and can't break
-anything.
+- **Pause ShadowKeep before turning Instant Replay off yourself**, or it will turn
+  it back on.
+- Footage from before a shutoff is lost, because NVIDIA clears its buffer.
+- Instant Replay's shortcut must be NVIDIA's default, Alt+Shift+F10. The app in
+  front may also see the key press.
+- It relies on NVIDIA's log format, so a future NVIDIA update could break it.
 
-### Making a restore apply immediately (optional, needs admin)
+### Clips that start with garbage
 
-By default, a restore is guaranteed correct for NVIDIA's **next launch**, but the
-*running* overlay doesn't re-read the registry mid-session. Turn on **Re-enable
-live** in the tray menu and ShadowKeep will, after restoring the setting, restart
-NVIDIA's `NvContainerLocalSystem` service so the overlay re-reads it and rebuilds
-capture right away — the same reload NVIDIA's own troubleshooting uses. Verified
-end to end: after the restart, NVIDIA's capture log shows it re-arming with your
-real settings.
-
-This mode needs **administrator rights** (ShadowKeep offers to relaunch elevated),
-causes a **~2–3s overlay blip**, and is **debounced** (at most one restart per 20s)
-so nothing can make it ping-pong the service. It's **off by default**.
-
-**Honest limitations:**
-
-- It's restore-*after*, not block-*before*. There's a short window between
-  something turning capture off and ShadowKeep turning it back on. For keeping
-  your session recording that's fine; it is not a promise that zero frames are
-  ever missed.
-- Without "Re-enable live," a restore is correct for NVIDIA's next launch but may
-  not re-arm the live overlay until NVIDIA restarts. With it on (admin), it
-  re-arms within seconds.
+NVIDIA's replay buffer has a fixed size. In very detailed scenes it overwrites its
+oldest footage but still saves it, so the first seconds or minutes of the clip are
+corrupted and the rest is fine. ShadowKeep cannot prevent this, but it warns you
+when a saved clip was over the limit.
 
 ## Using it
 
-Double-click `ShadowKeep.exe`. It sits in the system tray (shield icon —
-expand the hidden-icons `^` arrow if you don't see it). Right-click for:
+Double-click `ShadowKeep.exe`. It sits in the system tray (expand the hidden-icons
+`^` arrow if you don't see it). Hover to see whether replay is on. Right-click for:
 
-- **Status** — current ShadowPlay state and whether ShadowKeep is enforcing.
-- **Keep ShadowPlay on (enforce)** — master switch. Uncheck to pause ShadowKeep.
-- **Start with Windows** — run at logon (per-user, no admin, no service).
-- **Re-enable live (restart NVIDIA service)** — the optional admin feature above.
-- **Show recent activity** — every restore, with the app that was in the
-  foreground at the time.
-- **Exit**.
+- **Status**: whether replay is on, and what ShadowKeep is doing.
+- **Keep Instant Replay on**: untick to pause.
+- **Start with Windows**: starts as administrator if ShadowKeep is running as one.
+- **Restart NVIDIA manually**: a last resort. It asks first and refuses while a
+  video is being written.
+- **Show recent activity** and **Exit**.
+
+The exe is not code-signed, so Windows may warn you the first time you run it.
 
 ## Verifying a download
-
-Each release ships `ShadowKeep.exe` and `ShadowKeep.exe.sha256`. Check it with:
 
 ```powershell
 Get-FileHash .\ShadowKeep.exe -Algorithm SHA256
 ```
 
-and compare against the `.sha256` file.
+Compare the result with `ShadowKeep.exe.sha256` from the same release.
